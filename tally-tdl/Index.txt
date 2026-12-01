@@ -1,0 +1,123 @@
+
+
+;[#Menu: Gateway of Tally]
+;    Add : Item : "Export Stock Item Details" : Call : ExportLedgers:"30"
+;	Add:Button:dyefd
+
+	[Key:dyefd]
+		Title:"Trigger"
+		Key:Alt + B
+		Action:Call:ExportLedgers:"30"
+			
+[Collection: LedgerExportCollection]
+    Type  : Ledger
+    Fetch : Name, Parent, OnlyAlias, ClosingBalance
+	Compute:StockAlias:($OnlyAlias:STOCKITEM:$Name)
+	Filter: StocknameFltr
+	
+[System:Formula]
+	StocknameFltr:$$String:$OnlyAlias = $$String:##SimpleCode ;and $$Number:$ClosingBalance > $$Number:0
+
+[Function:ExportLedgers]
+	Parameter:SimpleCode:String
+	Variable:ItemAlias:String
+	Variable:vJson:String
+	Variable:Var_Name			:	String
+	Variable:Var_ClosingBalance	:	String
+	Variable:Var_Alias			:	String
+	log1:Log:"Function called"
+
+	Variable : FileName : String : @@Temp_Specify_Path	;"\\DEVELOPER\Shared Folder\Data\App Folder\Write Ledger.json"	;Item Master.json
+
+;	001 : Open File			: ##FileName	: Text 		: Write
+	
+;    002 : WRITE FILE LINE : "{" 
+    001 : WALK COLLECTION : LedgerExportCollection
+	
+;	00 : SET : vJson : "{" + $$NewLine
+;
+;	10 : SET : vJson : ##vJson + "Party Name" + ":" + $Name + "," + $$NewLine
+;
+;	20 : SET : vJson : ##vJson + "ClosingBalance" + ":" + $ClosingBalance +  $$NewLine
+;	
+;	50 : SET : vJson : ##vJson + "}"
+
+	
+	
+	002:Set:SVExportFormat:$$SysName:UTF8JSON
+	003:Set:SVExportLanguage:$$SysName:UTF8JSON
+	004:Set:SVPrintFileName:##FileName	;"Write Ledger.json"
+	005:Set:Var_Name:$Name
+	006:Set:Var_ClosingBalance:$ClosingBalance
+	007:Set:Var_Alias:$OnlyAlias
+	
+	008:Export :HitachiJson:Yes:Yes
+	
+	
+
+;	004 :     WRITE FILE LINE : $$String:##vJson 
+;	004A:     WRITE FILE LINE : $$String:$ClosingBalance
+;	004B: 	  WRITE FILE LINE : "}"
+    009 : END WALK
+	
+
+[Report	:	 HitachiJson]
+	Form	:	 HitachiJson
+	Export Empty Fields	:	 Yes
+	
+	
+
+	[Form	:	HitachiJson]
+		Delete	:	 XMLTag
+		Part	:	 HitachiJson
+		
+		[Part	:	 HitachiJson]
+			Line	:	 HitachiJson
+			Repeat	:	 HitachiJson	:	 LedgerExportCollection		
+			Scroll	:	 Vertical
+			
+			[Line	:	 HitachiJson]
+					Field	:	  HitachiLedgeralias,HitachiLedgerName,HitachiLedgerAmount
+					
+					[Field	:	 HitachiLedgeralias]
+						Use	:	 Name Field 
+						Set as	:	##Var_Alias
+						JSONTag	:	"LedgerAlias" 
+
+					[Field	:	 HitachiLedgerName]
+						Use	:	 Name Field 
+						Set as	:	##Var_Name
+						JSONTag	:	"LedgerName" 
+						
+					[Field	:	 HitachiLedgerAmount]
+						Use	:	 Number Field 
+						Set as	:	$$Number:##Var_ClosingBalance
+						JSONTag	:	"LedgerOutstanding" 
+;						Set as:$$NumItems:DummyCollectionOne
+					
+
+	[Collection:DummyCollectionOne]
+				Type:Ledger
+				Fetch:*.*
+				
+;	Select $Name From DummyCollectionOne
+
+[#Part: CMP TallyShopFeatures Left]
+		Add	: Line	: At Beginning	:	Specify_Path
+		
+		[Line	:	Specify_Path]
+		Field	:	Long Prompt , Specify_Path
+		
+;		Local	:	 Field	:	Default			:	Color	:	Blue
+		Local	:	 Field	:	Long Prompt	:	Set as	:	 "Specify Path"
+		Invisible	:	Not $$IsAnyCmpOwner
+		
+		[Field	:	Specify_Path]
+			Use	:	 Name Field
+			Storage	:	Specify_Path
+			
+			[System:UDF]
+					Specify_Path:String:3000
+					
+			[System:Formula]
+					Temp_Specify_Path:$Specify_Path:Company:##SVCurrentcompany
