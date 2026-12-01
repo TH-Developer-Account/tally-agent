@@ -125,7 +125,7 @@ async function exportForRecord(tallyConfig, recordId) {
   await removeStaleOutputFile(tallyConfig.outputFilePath);
   const tallyProcess = await launchTally(
     tallyConfig.executablePath,
-    buildCommandArguments(tallyConfig, 10),
+    buildCommandArguments(tallyConfig, recordId),
   );
 
   try {
