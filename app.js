@@ -1,16 +1,15 @@
-require('dotenv').config();
-const config = require('./config');
-const { createKeyedSerialRunner } = require('./lib/createKeyedSerialRunner');
-const { exportForRecord } = require('./services/tallyExportService');
-const { createGatewayClient } = require('./agent/gatewayClient');
-const { runAgentLoop } = require('./agent/agentLoop');
+// This file is the packaged exe's single entry point, so it has to decide which of
+// the two things the exe can do: run the long-poll agent loop (the default, and what
+// the Windows service invokes), or walk through first-time setup (`--setup`).
+const isSetupMode = process.argv.includes("--setup");
 
-const runExportForRecord = createKeyedSerialRunner((recordId) =>
-  exportForRecord(config.tally, recordId)
-);
-
-runAgentLoop({
-  gatewayClient: createGatewayClient(config.gateway),
-  runExport: runExportForRecord,
-  retryDelayMs: config.gateway.retryDelayMs,
-});
+if (isSetupMode) {
+  const { runSetupWizard } = require("./setup/runSetupWizard");
+  runSetupWizard().catch((error) => {
+    console.error("Setup failed:", error.message);
+    process.exitCode = 1;
+  });
+} else {
+  const { startAgent } = require("./agent/startAgent");
+  startAgent();
+}
